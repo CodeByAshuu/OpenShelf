@@ -122,6 +122,27 @@
     - openshelf_services.cfg
   notify: Restart Nagios
 
+- name: Disable default contacts.cfg in nagios.cfg (superseded by conf.d/contacts.cfg)
+  ansible.builtin.lineinfile:
+    path: /etc/nagios4/nagios.cfg
+    regexp: '^cfg_file=/etc/nagios4/objects/contacts\.cfg$'
+    line: '#cfg_file=/etc/nagios4/objects/contacts.cfg'
+  notify: Restart Nagios
+
+- name: Load conf.d after default objects in nagios.cfg
+  ansible.builtin.replace:
+    path: /etc/nagios4/nagios.cfg
+    regexp: '(?ms)^cfg_dir=/etc/nagios4/conf\.d\r?\n(.*^cfg_file=/etc/nagios4/objects/localhost\.cfg\r?\n)'
+    replace: '\1cfg_dir=/etc/nagios4/conf.d\n'
+  notify: Restart Nagios
+
+- name: Remove duplicate default Nagios commands superseded by conf.d/commands.cfg
+  ansible.builtin.replace:
+    path: /etc/nagios4/objects/commands.cfg
+    regexp: '(?ms)^define command \{\s*\n(?:\s*\n)*\s*command_name\s+(?:notify-host-by-email|notify-service-by-email|check_local_disk|check_local_load)\b.*?\n\}\s*\n*'
+    replace: ''
+  notify: Restart Nagios
+
 - name: Verify Nagios configuration validity
   ansible.builtin.command:
     cmd: nagios4 -v /etc/nagios4/nagios.cfg
