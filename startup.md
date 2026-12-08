@@ -8,7 +8,8 @@
 
 1. [Understanding the Two Environments](#1-understanding-the-two-environments)
 2. [Method A: Quick Local Start (Your Computer)](#2-method-a-quick-local-start-your-computer)
-3. [Method B: Complete AWS Cloud Startup (Terraform + Ansible + Nagios)](#3-method-b-complete-aws-cloud-startup-terraform--ansible--nagios)
+3. [Quick Restart After Stopping EC2 (Server + Monitoring)](#3-quick-restart-after-stopping-ec2-server--monitoring)
+4. [Method B: Full AWS Cloud Setup (Terraform + Ansible + Nagios)](#4-method-b-full-aws-cloud-setup-terraform--ansible--nagios)
    - [Step 1: Start Docker Desktop](#step-1-start-docker-desktop)
    - [Step 2: Open WSL (Ubuntu)](#step-2-open-wsl-ubuntu)
    - [Step 3: Navigate to Project Root](#step-3-navigate-to-project-root)
@@ -27,8 +28,8 @@
    - [Step 16: Verify the Web App in Your Browser](#step-16-verify-the-web-app-in-your-browser)
    - [Step 17: Verify the Nagios Dashboard](#step-17-verify-the-nagios-dashboard)
    - [Step 18: Confirm Container & Monitoring Health](#step-18-confirm-container--monitoring-health)
-4. [Graceful Shutdown (When Finished)](#4-graceful-shutdown-when-finished)
-5. [Troubleshooting & Common Questions](#5-troubleshooting--common-questions)
+5. [Graceful Shutdown (When Finished)](#5-graceful-shutdown-when-finished)
+6. [Troubleshooting & Common Questions](#6-troubleshooting--common-questions)
 
 ---
 
@@ -69,7 +70,60 @@ If you only want to run and test the application on your own computer without us
 
 ---
 
-## 3. Method B: Complete AWS Cloud Startup (Terraform + Ansible + Nagios)
+## 3. Quick Restart After Stopping EC2 (Server + Monitoring)
+
+If you previously **stopped** `openshelf-dev-server` (`i-09f08587d77589ada`) and want to bring the app and Nagios monitoring back up:
+
+### What Happens Automatically on Boot
+All core systemd services are already enabled, so when EC2 boots:
+- `docker` and `openshelf.service` automatically start `openshelf-frontend` and `openshelf-backend`.
+- `nagios4.service` and `apache2.service` automatically start Nagios Core (`:8080/nagios4/`) and generate `/var/lib/nagios4/status.dat`.
+
+### What You Need to Do (Because EC2 Gets a New Public IP)
+Because the EC2 instance receives a **new Public IPv4 address** each time it starts, follow these exact steps in **WSL (Ubuntu)**:
+
+1. **Start the EC2 instance** in AWS Console (**EC2 → Instances → `openshelf-dev-server` → Instance state → Start instance**) and wait until **Instance state = Running** and **2/2 checks passed**.
+2. **Copy the new Public IPv4 address** from the EC2 Details panel (for example, `16.176.218.211`).
+3. **Update AWS Security Group if your own Wi-Fi/ISP IP changed** (needed for SSH port `22` and Nagios port `8080`):
+   ```bash
+   cd "/mnt/c/Users/ASUS/Documents/PROJECTS/2 Ongoing Projects/Ebook/devops/terraform"
+   curl -s https://checkip.amazonaws.com
+   ```
+   Update `my_public_ip = "<YOUR_CURRENT_IP>/32"` in `devops/terraform/terraform.tfvars`, then apply:
+   ```bash
+   terraform apply
+   ```
+   *(If your public IP has not changed, `terraform apply` will say `No changes`.)*
+4. **Update `inventory.ini` with the new EC2 IP and test SSH**:
+   ```bash
+   cd "/mnt/c/Users/ASUS/Documents/PROJECTS/2 Ongoing Projects/Ebook/devops/ansible"
+   sed -i "s/ansible_host=[^ ]*/ansible_host=<NEW_EC2_IP>/" inventory.ini
+   export ANSIBLE_CONFIG=ansible.cfg
+   ansible all -i inventory.ini -m ping
+   ```
+5. **Re-run Ansible so the frontend uses the new EC2 IP and Nagios stays in sync**:
+   ```bash
+   rm -f ~/.ansible/cp/*
+   ANSIBLE_PIPELINING=False ansible-playbook -i inventory.ini playbook.yml
+   ```
+   *(If `group_vars/all/vault.yml` is encrypted, append `--ask-vault-pass`. Why this step matters: `openshelf-frontend` compiles `VITE_API_URL=http://<NEW_EC2_IP>:5000` during build; without re-running Ansible, the frontend would still call the old EC2 IP.)*
+6. **Verify the server and monitoring**:
+   - **OpenShelf Web App**: `http://<NEW_EC2_IP>/`
+   - **Backend Health**: `http://<NEW_EC2_IP>:5000/health` (returns `{"status":"ok"}`)
+   - **Nagios Dashboard**: `http://<NEW_EC2_IP>:8080/nagios4/` (username: `nagiosadmin`)
+   - **Optional CLI verification over SSH**:
+     ```bash
+     ssh -i ~/.ssh/openshelf-aws ubuntu@<NEW_EC2_IP>
+     docker compose -f /opt/openshelf/docker-compose.yml ps
+     sudo systemctl status openshelf nagios4 apache2 --no-pager
+     sudo nagios4 -v /etc/nagios4/nagios.cfg | tail -n 5
+     ls -lh /var/lib/nagios4/status.dat
+     ```
+   *(If your own home/ISP IP changed and Nagios `:8080` shows HTTP 403 Forbidden even after `terraform apply`, check `Require ip` in `/etc/apache2/conf-enabled/nagios4-cgi.conf` on EC2 and reload Apache: `sudo systemctl reload apache2`.)*
+
+---
+
+## 4. Method B: Full AWS Cloud Setup (Terraform + Ansible + Nagios)
 
 Follow these exact 18 steps to bring up the full cloud infrastructure, deploy the application, and enable Nagios monitoring:
 
@@ -195,7 +249,8 @@ If you see `"ping": "pong"`, your SSH key, security group, and IP configuration 
 Now deploy Docker, the OpenShelf app containers, and the native Nagios monitoring stack:
 
 ```bash
-ansible-playbook -i inventory.ini playbook.yml
+rm -f ~/.ansible/cp/*
+ANSIBLE_PIPELINING=False ansible-playbook -i inventory.ini playbook.yml
 ```
 
 *(If you encrypted `group_vars/all/vault.yml` with `ansible-vault`, add `--ask-vault-pass`)*.
@@ -245,8 +300,8 @@ Click on **Services** in the left sidebar. You will see green **`OK`** indicator
 2. `Backend API Health Endpoint` (HTTP :5000 `/health`)
 3. `Nginx Web Server Port` (TCP :80)
 4. `Docker Daemon Service` (systemd active)
-5. `Frontend Container (openshelf-frontend)` (Docker inspect healthy)
-6. `Backend Container (openshelf-backend)` (Docker inspect healthy)
+5. `Frontend Container - openshelf-frontend` (Docker inspect healthy)
+6. `Backend Container - openshelf-backend` (Docker inspect healthy)
 7. `CPU Load Average` (System load)
 8. `Memory Utilization` (RAM %)
 9. `Root Disk Space Utilization` (EBS free space %)
@@ -277,7 +332,7 @@ sudo ss -tulpn | grep 8080
 
 ---
 
-## 4. Graceful Shutdown (When Finished)
+## 5. Graceful Shutdown (When Finished)
 
 To prevent unwanted AWS cloud billing when you are not using or demonstrating the project:
 
@@ -304,7 +359,7 @@ docker compose down
 
 ---
 
-## 5. Troubleshooting & Common Questions
+## 6. Troubleshooting & Common Questions
 
 ### Q1: `ssh: connect to host ... port 22: Connection timed out` or Ansible ping fails?
 **Cause**: Your home or mobile internet IP address changed. The AWS Security Group only permits SSH and Nagios from your authorized IP.
@@ -324,10 +379,32 @@ docker compose down
    ```bash
    sed -i "s/ansible_host=[^ ]*/ansible_host=<NEW_IP>/" inventory.ini
    ```
-3. Re-run `ansible-playbook -i inventory.ini playbook.yml` to re-synchronize and point the frontend build to the new IP.
+3. Re-run `rm -f ~/.ansible/cp/* && ANSIBLE_PIPELINING=False ansible-playbook -i inventory.ini playbook.yml` to re-synchronize and point the frontend build to the new IP.
 
 ---
 
 ### Q3: On Windows localhost, port 80 shows an Apache / XAMPP dashboard?
 **Cause**: Windows has a native Apache or IIS service running on port 80.
 **Fix**: Use port **`3000`** locally! Open **[http://localhost:3000](http://localhost:3000)**. The project is pre-configured with `3000:80` port mapping to bypass port 80 collisions.
+
+---
+
+### Q4: Nagios shows `"Error: Could not read host and service status information!"` after EC2 restart?
+**Cause**: `nagios4.service` is stopped or not enabled on boot, so `/var/lib/nagios4/status.dat` has not been generated.
+**Fix**:
+1. SSH into EC2 and validate the Nagios configuration:
+   ```bash
+   sudo nagios4 -v /etc/nagios4/nagios.cfg
+   ```
+2. Ensure `nagios4` is enabled on boot and running:
+   ```bash
+   sudo systemctl enable --now nagios4
+   sudo systemctl status nagios4
+   ```
+3. Confirm `/var/lib/nagios4/status.dat` exists and refresh `http://<NEW_EC2_IP>:8080/nagios4/`.
+4. If validation fails after a package update or config change, re-run the Nagios Ansible role from WSL:
+   ```bash
+   cd "/mnt/c/Users/ASUS/Documents/PROJECTS/2 Ongoing Projects/Ebook/devops/ansible"
+   rm -f ~/.ansible/cp/*
+   ANSIBLE_PIPELINING=False ansible-playbook -i inventory.ini playbook.yml --tags nagios
+   ```
