@@ -1,0 +1,52 @@
+Terraform:
+How is EC2 connected to your Laptop.
+What do you mention is main.tf file ?
+What do you mention in terraform.tfvars file ?
+What is in terraform.tfstate file and what is its work ?
+Are you creating security groups using terraform ? If yes in which file and How are you doing it?
+What is ingress and engress?  What is it used for in this project ?
+Without AMI ID can the EC2 instance be created ?
+Are you creating any key-pairs ?How are you generating key-pairs ? Why are you generating key-pairs?
+In which file are you creating key-pairs?
+What is ssh-keygen -t ed25519 -f ~/.ssh/my-terraform-key What is ed25519? What is -t or -f?
+How is ansible connected to terraform ?
+How is nagios connected to terraform?
+Why are you using resouces.tf , what is its use ?
+You have to create 3 resouces, R1, R2 and R3, R1 depends on R2 and R2 depends on R3. How can you make sure that this happens in that order? 
+What if R2 is not created, will the R1 be created ?
+
+
+Docker:
+You dont have docker desktop in your EC2 instance , how is your containers in the EC2 instance?
+What ports are you using in Docker containers both locally and in ec2 instance.
+Are you using Volume ?
+Are you downloading images over there in the EC2 instance? What images are you using, or did you make the images yourself.
+(add more related to project, if necessary)
+
+Ansible:
+What is ansible doing in this project ?
+Have you installed ansible in the ec2 instance or on your laptop?
+What is it installing?
+What have you mentioned in inventory.ini file ?
+What have you mentioned in playbook.yml file ?
+What is state : present, state: absent in ansible ?
+What is NRPE? CGI ?
+What is mode : 0644, mode: 0755?
+What is changed_when ? changed_when true , or changed_when false?
+what is failed_when : false or failed_when: true?
+What is notify ?
+Why did you use loop in the ansible file ? What are you using it for , and what is its benefits.
+Instead of using loop in ansible , what else you could have done?
+Ansible is deploying custom nagios check plugins?
+What is ansible.builtin.file ? builtin.command , builtin.template, builtin.apt?
+
+Nagios:
+What is nagios used for in this project ?
+Have you built custom plugins?
+How many plugins have you used ? how many are built in and how many are custom?
+How many services are you monitoring?
+What is 0, 1,2,3 in nagios ?
+How did you create those custom plugins? What do you need to mention to create a custom plugin ?
+What is workflow of creating and implementing a custom plugin ?
+What is -w , -c, -p and -H
+what is w,u,c,r,f?
