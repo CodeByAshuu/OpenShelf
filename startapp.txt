@@ -1,24 +1,16 @@
 docker compose up -d
 cd devops/terraform
 terraform apply
-aws ec2 start-instances \
-  --instance-ids i-09f08587d77589ada \
-  --region ap-southeast-2
-
-aws ec2 describe-instances \
-  --instance-ids i-09f08587d77589ada \
-  --region ap-southeast-2 \
-  --query "Reservations[0].Instances[0].[State.Name,PublicIpAddress,PublicDnsName]" \
-  --output table
-
 ssh -i ~/.ssh/openshelf-aws ubuntu@REPLACE_WITH_PUBLIC_IP
 
+//// change terraform.tfvars public ip to your laptop's public ip.
 
+//// inside the ubuntu shell run with your laptop's public IP: (require ip xxx.xxx.xxx.xxx)
 
-######## CONNECT ANIBLE TO ec2
-cd devops/ansible
-ansible all 
+sudo sed -i 's/Require ip .*/Require ip 172.22.74.103 ::1\/128 fc00::\/7 fe80::\/10 10.0.0.0\/8 127.0.0.0\/8 169.254.0.0\/16 172.16.0.0\/12 192.168.0.0\/16/' /etc/apache2/conf-enabled/nagios4-cgi.conf && sudo systemctl reload apache2
 
+//// change public ip of instance in the inventory.ini for ansible
 
-
- 
+ cd devops/ansible
+ export ANSIBLE_CONFIG=ansible.cfg
+ ansible all -i inventory.ini -m ping
