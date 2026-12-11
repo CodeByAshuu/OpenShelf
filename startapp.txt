@@ -1,4 +1,9 @@
 docker compose up -d
+
+
+//// check public ip of your laptop
+https://checkip.amazonaws.com/?utm_source=chatgpt.com
+
 cd devops/terraform
 terraform apply
 ssh -i ~/.ssh/openshelf-aws ubuntu@REPLACE_WITH_PUBLIC_IP
@@ -6,8 +11,7 @@ ssh -i ~/.ssh/openshelf-aws ubuntu@REPLACE_WITH_PUBLIC_IP
 //// change terraform.tfvars public ip to your laptop's public ip.
 
 //// inside the ubuntu shell run with your laptop's public IP: (require ip xxx.xxx.xxx.xxx)
-
-sudo sed -i 's/Require ip .*/Require ip 172.22.74.103 ::1\/128 fc00::\/7 fe80::\/10 10.0.0.0\/8 127.0.0.0\/8 169.254.0.0\/16 172.16.0.0\/12 192.168.0.0\/16/' /etc/apache2/conf-enabled/nagios4-cgi.conf && sudo systemctl reload apache2
+sudo sed -i 's/Require ip .*/Require ip 117.251.86.140 ::1\/128 fc00::\/7 fe80::\/10 10.0.0.0\/8 127.0.0.0\/8 169.254.0.0\/16 172.16.0.0\/12 192.168.0.0\/16/' /etc/apache2/conf-enabled/nagios4-cgi.conf && sudo systemctl reload apache2
 
 //// change public ip of instance in the inventory.ini for ansible
 
